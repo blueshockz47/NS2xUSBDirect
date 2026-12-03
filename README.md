@@ -2,20 +2,67 @@
 
 **Plug in. Launch. Transfer.**
 
-Native USB MTP file transfer utility for Nintendo Switch 2. Target: direct bidirectional microSD Express access from Windows Explorer and compatible Linux file managers, without Wi-Fi or a companion application.
+NS2xUSBDirect is a native USB MTP file transfer utility for Nintendo Switch 2, designed to make moving files between your computer and microSD Express card simple, fast and convenient.
 
-## Status
-Private development; no functional release yet. Target v1.0.0-Stable. Actual USB speed and device-mode compatibility remain unverified.
+No Wi-Fi. No FTP. No companion app.
 
-## Planned usage
-1. Install `NS2xUSBDirect.nro` under `sdmc:/switch/NS2xUSBDirect/` once released.
-2. Launch from a compatible homebrew environment and connect a USB data cable.
-3. Open the portable MTP device on the computer and transfer files.
-4. Stop transfers before exiting.
+> **Development preview:** Private development is ongoing. The first public release is planned as v1.0.0-Stable. Hardware compatibility and transfer speeds have not yet been verified.
 
-## Development
-A: audit and CI; B: bidirectional MTP; C: throughput and GUI; D: regression and hardware verification; E: stable release.
+## Features
 
-SD-only scope; no NAND access or title installation. Protect system paths, use bounded buffers and 64-bit sizes, stage incomplete uploads, and verify safe disconnects. See `docs/upstream.md` for dependency decisions. SDK and hardware requirements will be finalized after validation.
+- Automatic USB MTP connection on launch.
+- Bidirectional file transfers between your computer and SD card.
+- USB SuperSpeed support and asynchronous transfer buffering.
+- Large-file handling and protected system paths.
+- Graphical dashboard with connection status, storage capacity, transfer progress and speed.
+- Console fallback and safe shutdown.
 
-Unofficial homebrew; not affiliated with Nintendo.
+These are development features, not a hardware-verified release.
+
+## Requirements
+
+- Nintendo Switch 2 with a compatible homebrew environment.
+- microSD Express card.
+- USB data cable (SuperSpeed-capable recommended).
+- Windows File Explorer or a compatible Linux MTP file manager, such as KDE Dolphin on SteamOS.
+
+Final supported homebrew and operating system versions will be confirmed before release.
+
+## Installation
+
+Once the first stable release is available:
+
+1. Download `NS2xUSBDirect.nro` from the Releases page.
+2. Copy it to `sdmc:/switch/NS2xUSBDirect/NS2xUSBDirect.nro`.
+3. Open your homebrew launcher and select NS2xUSBDirect.
+
+## How to use
+
+1. Launch NS2xUSBDirect and connect your Switch 2 to your computer using a USB data cable.
+2. Open the MTP portable device in your computer's file manager.
+3. Copy files and folders in either direction.
+4. Wait for transfers to finish before pressing **+** to exit or disconnecting the cable.
+
+MTP exposes portable storage rather than a conventional USB disk drive. No NAND access or title installation is provided.
+
+## Development roadmap
+
+| Milestone | Status |
+| --- | --- |
+| A — Foundation and CI | Complete |
+| B — Bidirectional MTP and filesystem safety | Final safety verification pending |
+| C — Performance and graphical interface | In development |
+| D — Consolidated hardware testing | Planned |
+| E — v1.0.0-Stable | Planned |
+
+The latest verified host regression passed **4,646/4,646 checks**. Native graphical compilation and hardware validation remain pending.
+
+## Credits and licensing
+
+Built on [OunceMTP](https://github.com/venustrikes/ouncemtp), with its [ISC license and attribution](licenses/OunceMTP-ISC.txt) preserved. Developed using [ounce-devkit](https://github.com/ouncebrew/ounce-devkit).
+
+See [upstream audit](docs/upstream.md) and [MTP integration notes](docs/mtp-import.md) for technical details. Final project licensing will be confirmed before public release.
+
+---
+
+Unofficial homebrew project. Not affiliated with or endorsed by Nintendo.
