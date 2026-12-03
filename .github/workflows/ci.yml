@@ -1,0 +1,17 @@
+name: NS2xUSBDirect Bootstrap CI
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate repository contract
+        run: python3 -m unittest discover -s tests -v
+      - name: Report scope
+        run: echo 'Bootstrap checks only; native SDK build and hardware verification pending.'
