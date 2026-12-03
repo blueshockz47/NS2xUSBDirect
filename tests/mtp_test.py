@@ -246,8 +246,8 @@ def run(root, mps_label):
         rc, _, d = h.op(0x9803, (s, 0xDC0B)); check(P(d).u32() == gh, "child parent prop")
 
     print(f"[{mps_label}] uploads")
-    sizes = [0, 1, 500, MPS - 12, MPS, 2 * MPS - 12, (1 << 20) - 12, 1 << 20, (1 << 20) + 1,
-             2 * (1 << 20) + MPS - 12, 3 * (1 << 20) + 77]
+    sizes = list(dict.fromkeys([0, 1, 500, MPS - 12, MPS, 2 * MPS - 12, (1 << 20) - 12, 1 << 20, (1 << 20) + 1,
+             2 * (1 << 20) + MPS - 12, 3 * (1 << 20) + 77]))
     modes = ["glued", "split", "nozlp"]
     i = 0
     for sz in sizes:
@@ -276,7 +276,7 @@ def run(root, mps_label):
         nm = f"mismatch_{announced}_{real}.bin"
         h.op(0x100C, (STORAGE, 0xFFFFFFFF), data_out=object_info(nm, announced))
         rc, _, _ = h.op(0x100D, (), data_out=payload, mode="nozlp")
-        check(rc == OK and open(os.path.join(root, nm), "rb").read() == payload, f"size mismatch {announced}->{real}")
+        check(rc != OK and not os.path.exists(os.path.join(root, nm)), f"size mismatch rejected {announced}->{real}")
 
     # SendObject without SendObjectInfo: rejected, but pipe must stay in sync
     rc, _, _ = h.op(0x100D, (), data_out=rnd.randbytes(5000))
@@ -286,8 +286,16 @@ def run(root, mps_label):
     # invalid names
     rc, _, _ = h.op(0x100C, (STORAGE, 0xFFFFFFFF), data_out=object_info("..", 3)); check(rc == 0x201D, "'..' rejected")
     rc, rp, _ = h.op(0x100C, (STORAGE, 0xFFFFFFFF), data_out=object_info('bad:na*me?.txt', 3))
-    check(rc == OK and os.path.exists(os.path.join(root, "bad_na_me_.txt")), "FAT-illegal chars sanitised")
-    h.op(0x100D, (), data_out=b"abc")
+    check(rc == OK and not os.path.exists(os.path.join(root, "bad_na_me_.txt")), "sanitised upload not published early")
+    rc, _, _ = h.op(0x100D, (), data_out=b"abc")
+    check(rc == OK and open(os.path.join(root, "bad_na_me_.txt"), "rb").read() == b"abc", "sanitised upload published")
+    rc, _, _ = h.op(0x100C, (STORAGE, 0), data_out=object_info("bad_na_me_.txt", 3))
+    check(rc != OK, "existing destination refused")
+    rc, _, _ = h.op(0x100D, (), data_out=b"xyz")
+    check(rc != OK and open(os.path.join(root, "bad_na_me_.txt"), "rb").read() == b"abc", "existing data preserved")
+    for protected in ("Nintendo", "nInTeNdO", ".ns2usb-test.part"):
+        rc, _, _ = h.op(0x100C, (STORAGE, 0), data_out=object_info(protected, 3))
+        check(rc != OK, f"protected name rejected: {protected}")
 
     print(f"[{mps_label}] folders / move / rename / copy / delete")
     rc, rp, _ = h.op(0x100C, (STORAGE, 0), data_out=object_info("Nuova cartella 🎮", 0, fmt=0x3001))
