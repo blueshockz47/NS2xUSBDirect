@@ -1,0 +1,17 @@
+DEVKITPRO ?= /opt/devkitpro
+include $(DEVKITPRO)/libounce/switch2_cpu.mk
+PREFIX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-
+ARCH := $(SWITCH2_CPU) -mtp=soft -fPIE
+TARGET := build/NS2xUSBDirect
+.PHONY: all clean
+all: $(TARGET).nro
+build:
+	mkdir -p $@
+$(TARGET).elf: source/main.c Makefile | build
+	$(PREFIX)gcc $(ARCH) -std=gnu11 -O2 -Wall -Wextra -D__SWITCH__ -D__SWITCH2__ -I$(DEVKITPRO)/libounce/include -specs=$(DEVKITPRO)/libounce/switch.specs -Wl,--gc-sections $< -L$(DEVKITPRO)/libounce/lib -lounce_core -lm -o $@
+$(TARGET).nacp: Makefile | build
+	$(DEVKITPRO)/tools/bin/nacptool --create NS2xUSBDirect SwitchNest 0.1.0 $@
+$(TARGET).nro: $(TARGET).elf $(TARGET).nacp
+	$(DEVKITPRO)/tools/bin/elf2nro $< $@ --nacp=$(TARGET).nacp
+clean:
+	rm -rf build
