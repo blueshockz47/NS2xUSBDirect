@@ -15,6 +15,7 @@
 #include "mtp.h"
 #include "status.h"
 #include "transport.h"
+#include "dashboard.h"
 
 #define APP_VERSION "0.3.0"
 #define W 78   /* usable console columns (80 minus margins) */
@@ -225,7 +226,8 @@ int main(int argc, char **argv)
 {
     (void)argc; (void)argv;
     status_init();
-    consoleInit(NULL);
+    bool graphical = dashboard_open();
+    if (!graphical) consoleInit(NULL);
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     PadState pad;
     padInitializeDefault(&pad);
@@ -270,7 +272,7 @@ int main(int argc, char **argv)
         worker_running = true;
     }
 
-    printf("\x1b[2J");
+    if (!graphical) printf("\x1b[2J");
     uint64_t last_draw = 0;
     while (appletMainLoop()) {
         padUpdate(&pad);
@@ -285,8 +287,10 @@ int main(int argc, char **argv)
             status_snapshot(&st);
             /* Avoid competing SD metadata requests during streaming. */
             if (st.state != ST_TRANSFER) refresh_sd_space();
-            draw(&st);
-            consoleUpdate(NULL);
+            if (graphical && !dashboard_draw(&st,g_sd_valid,g_sd_free,g_sd_total,g_activity)) {
+                dashboard_close(); graphical=false; consoleInit(NULL);
+            }
+            if (!graphical) { draw(&st); consoleUpdate(NULL); }
         }
         svcSleepThread(16000000ull);
     }
@@ -294,14 +298,13 @@ int main(int argc, char **argv)
     /* Shutdown: the worker polls g_stop every 100 ms inside every USB wait. */
     g_stop = 1;
     if (worker_running) {
-        printf("\x1b[2J\x1b[1;1H  Closing USB connection...\n");
-        consoleUpdate(NULL);
+        if (!graphical) { printf("\x1b[2J\x1b[1;1H  Closing USB connection...\n"); consoleUpdate(NULL); }
         threadWaitForExit(&g_worker);
         threadClose(&g_worker);
         tp_exit();
     }
     mtp_exit();
     appletSetMediaPlaybackState(false);
-    consoleExit(NULL);
+    if (graphical) dashboard_close(); else consoleExit(NULL);
     return 0;
 }
