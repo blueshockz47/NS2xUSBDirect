@@ -18,7 +18,7 @@ jobs:
           docker build -t usb-direct-sdk "$RUNNER_TEMP/ounce-devkit"
       - name: Compile native probe
         run: |
-          docker run --rm --network=none -v "$PWD:/work" -w /work usb-direct-sdk sh -ec 'make; test -s build/NS2xUSBDirect.nro; aarch64-none-elf-gcc --version > build/sdk.txt; dkp-pacman -Q >> build/sdk.txt; sha256sum build/NS2xUSBDirect.nro > build/SHA256SUMS'
+          docker run --rm --network=none -v "$PWD:/work" -w /work usb-direct-sdk sh -ec 'make; test -s build/NS2xUSBDirect.nro; /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc --version > build/sdk.txt; dkp-pacman -Q >> build/sdk.txt; sha256sum build/NS2xUSBDirect.nro build/sdk.txt > build/SHA256SUMS; sha256sum -c build/SHA256SUMS'
       - uses: actions/upload-artifact@v4
         with:
           name: NS2xUSBDirect-SDK-probe
