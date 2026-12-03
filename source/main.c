@@ -16,7 +16,7 @@
 #include "status.h"
 #include "transport.h"
 
-#define APP_VERSION "0.2.0"
+#define APP_VERSION "0.3.0"
 #define W 78   /* usable console columns (80 minus margins) */
 #define ROWS 45   /* console rows (1-based; the last one must not end in \n) */
 #define CREDIT "made by @venustrikes"
@@ -83,6 +83,8 @@ static void bar(double frac, int width, char *out)
 /* ---- rendering ---------------------------------------------------------------- */
 
 static uint64_t g_sd_free, g_sd_total, g_sd_checked_ms;
+static bool g_sd_valid;
+static bool g_activity = false;
 
 static void refresh_sd_space(void)
 {
@@ -90,7 +92,8 @@ static void refresh_sd_space(void)
     if (g_sd_checked_ms && now - g_sd_checked_ms < 3000) return;
     g_sd_checked_ms = now;
     struct statvfs v;
-    if (statvfs("sdmc:/", &v) == 0) {
+    g_sd_valid = statvfs("sdmc:/", &v) == 0;
+    if (g_sd_valid) {
         g_sd_total = (uint64_t)v.f_blocks * v.f_frsize;
         g_sd_free  = (uint64_t)v.f_bavail * v.f_frsize;
     }
@@ -133,7 +136,12 @@ static void draw(const app_status_t *st)
 
     human(g_sd_free, a, sizeof(a));
     human(g_sd_total, b, sizeof(b));
-    printf("  SD card   %s free of %s" EOL, a, b);
+    if (g_sd_valid) {
+        printf("  SD card   %s free of %s" EOL, a, b);
+        double used = g_sd_total && g_sd_free <= g_sd_total ? 1.0 - (double)g_sd_free / g_sd_total : 0;
+        bar(used, 30, pb);
+        printf("            " C_CYAN "[%s]" C_RST " %3d%% used" EOL, pb, (int)(used * 100));
+    } else printf("  SD card   unavailable" EOL EOL);
     printf(EOL);
 
     /* active transfer */
@@ -147,7 +155,7 @@ static void draw(const app_status_t *st)
         human(st->done, a, sizeof(a));
         human((uint64_t)rate, c, sizeof(c));
         if (st->total != UINT64_MAX && st->total > 0) {
-            double frac = (double)st->done / (double)st->total;
+            double frac = st->done >= st->total ? 1.0 : (double)st->done / (double)st->total;
             human(st->total, b, sizeof(b));
             bar(frac, 30, pb);
             uint64_t eta = rate > 1 ? (uint64_t)((double)(st->total - (st->done < st->total ? st->done : st->total)) / rate) : 0;
@@ -171,7 +179,10 @@ static void draw(const app_status_t *st)
     printf("  To Switch " C_GRN "%u" C_RST " file(s), %s" EOL, st->files_to_switch, b);
     printf(EOL);
 
-    printf("  " C_DIM "Recent activity" C_RST EOL);
+    printf("  " C_CYAN "%s" C_RST "   [X] Toggle view" EOL, g_activity ? "Recent activity" : "Connection guide");
+    if (!g_activity) {
+        printf(EOL "  1. Connect your USB-C data cable." EOL "  2. Open Nintendo Switch 2 in your computer file manager." EOL "  3. Drag files between your computer and SD card." EOL EOL "  Keep this app open until transfers finish." EOL "  Cancel from your computer before disconnecting." EOL);
+    } else {
     uint32_t first = st->log_head > STATUS_LOG_LINES ? st->log_head - STATUS_LOG_LINES : 0;
     int lines = 0;
     for (uint32_t i = st->log_head; i > first; i--, lines++) {   /* newest first */
@@ -179,6 +190,7 @@ static void draw(const app_status_t *st)
         printf("    %s%s" C_RST EOL, nm[0] == '!' ? C_RED : (lines == 0 ? C_HI : C_DIM), nm);
     }
     for (; lines < STATUS_LOG_LINES; lines++) printf(EOL);
+    }
 
     printf(EOL);
     printf("  " C_DIM "Windows: This PC > Nintendo Switch 2   macOS: OpenMTP   Linux: file manager" C_RST EOL);
@@ -262,14 +274,17 @@ int main(int argc, char **argv)
     uint64_t last_draw = 0;
     while (appletMainLoop()) {
         padUpdate(&pad);
-        if (padGetButtonsDown(&pad) & HidNpadButton_Plus) break;
+        uint64_t keys = padGetButtonsDown(&pad);
+        if (keys & HidNpadButton_Plus) break;
+        if (keys & HidNpadButton_X) g_activity = !g_activity;
 
         uint64_t now = status_now_ms();
         if (now - last_draw >= 100) {          /* 10 Hz is plenty for a status screen */
             last_draw = now;
-            refresh_sd_space();
             app_status_t st;
             status_snapshot(&st);
+            /* Avoid competing SD metadata requests during streaming. */
+            if (st.state != ST_TRANSFER) refresh_sd_space();
             draw(&st);
             consoleUpdate(NULL);
         }
