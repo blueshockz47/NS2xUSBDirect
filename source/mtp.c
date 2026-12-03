@@ -32,6 +32,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -236,11 +237,12 @@ static uint32_t parent_to_mtp(uint32_t internal)
 }
 
 /* Recursive delete. Returns 0 on full success. */
-static int rm_rf(const char *path)
+static int rm_rf_depth(const char *path, unsigned depth)
 {
+    if (depth >= 64 || stop_requested()) return -1;
     struct stat st;
-    if (stat(path, &st) != 0) return -1;
-    if (!S_ISDIR(st.st_mode)) return unlink(path);
+    if (lstat(path, &st) != 0) return -1;
+    if (!S_ISDIR(st.st_mode)) return S_ISREG(st.st_mode) ? unlink(path) : -1;
 
     DIR *d = opendir(path);
     if (!d) return -1;
@@ -250,8 +252,9 @@ static int rm_rf(const char *path)
     if (!child) { closedir(d); return -1; }
     while ((e = readdir(d)) != NULL) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-        snprintf(child, OBJ_PATH_MAX, "%s/%s", path, e->d_name);
-        if (rm_rf(child) != 0) rc = -1;
+        if (!strncasecmp(e->d_name, ".ns2usb-", 8)) { rc = -1; continue; }
+        int n = snprintf(child, OBJ_PATH_MAX, "%s/%s", path, e->d_name);
+        if (n < 0 || n >= OBJ_PATH_MAX || rm_rf_depth(child, depth + 1) != 0) rc = -1;
     }
     closedir(d);
     free(child);
@@ -259,13 +262,15 @@ static int rm_rf(const char *path)
     return rc;
 }
 
+static int rm_rf(const char *path) { return rm_rf_depth(path, 0); }
+
 static uint64_t g_copy_done;
 
 static int copy_file(const char *src, const char *dst)
 {
     int in = open(src, O_RDONLY);
     if (in < 0) return -1;
-    int out = open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    int out = open(dst, O_WRONLY | O_CREAT | O_EXCL, 0666);
     if (out < 0) { close(in); return -1; }
     int rc = 0;
     for (;;) {
@@ -283,12 +288,13 @@ static int copy_file(const char *src, const char *dst)
     return rc;
 }
 
-static int copy_tree(const char *src, const char *dst)
+static int copy_tree_depth(const char *src, const char *dst, unsigned depth)
 {
+    if (depth >= 64 || stop_requested()) return -1;
     struct stat st;
-    if (stat(src, &st) != 0) return -1;
-    if (!S_ISDIR(st.st_mode)) return copy_file(src, dst);
-    if (mkdir(dst, 0777) != 0 && errno != EEXIST) return -1;
+    if (lstat(src, &st) != 0) return -1;
+    if (!S_ISDIR(st.st_mode)) return S_ISREG(st.st_mode) ? copy_file(src, dst) : -1;
+    if (mkdir(dst, 0777) != 0) return -1;
     DIR *d = opendir(src);
     if (!d) return -1;
     int rc = 0;
@@ -296,15 +302,18 @@ static int copy_tree(const char *src, const char *dst)
     struct dirent *e;
     while (a && b && (e = readdir(d)) != NULL) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-        snprintf(a, OBJ_PATH_MAX, "%s/%s", src, e->d_name);
-        snprintf(b, OBJ_PATH_MAX, "%s/%s", dst, e->d_name);
-        if (copy_tree(a, b) != 0) { rc = -1; break; }
+        if (!strncasecmp(e->d_name, ".ns2usb-", 8)) { rc = -1; break; }
+        int na = snprintf(a, OBJ_PATH_MAX, "%s/%s", src, e->d_name);
+        int nb = snprintf(b, OBJ_PATH_MAX, "%s/%s", dst, e->d_name);
+        if (na < 0 || nb < 0 || na >= OBJ_PATH_MAX || nb >= OBJ_PATH_MAX || copy_tree_depth(a, b, depth + 1) != 0) { rc = -1; break; }
     }
     if (!a || !b) rc = -1;
     free(a); free(b);
     closedir(d);
     return rc;
 }
+
+static int copy_tree(const char *src, const char *dst) { return copy_tree_depth(src, dst, 0); }
 
 /* ---- data phase: device -> host ---------------------------------------- */
 
@@ -947,9 +956,13 @@ static int op_send_object(const req_t *rq, resp_t *rs)
 
     char stage[OBJ_PATH_MAX];
     const char *slash = strrchr(path, '/');
-    int n = snprintf(stage, sizeof(stage), "%.*s/.ns2usb-%08x.part", (int)(slash-path), path, h);
-    if (n < 0 || (size_t)n >= sizeof(stage)) { objdb_remove(h); rs->code = RC_AccessDenied; return drain_data(); }
-    filesink_t f = { open(stage, O_WRONLY | O_CREAT | O_EXCL, 0666), 0 };
+    filesink_t f = { -1, 0 };
+    for (unsigned attempt = 0; attempt < 128; ++attempt) {
+        int n = snprintf(stage, sizeof(stage), "%.*s/.ns2usb-%08x-%03u.part", (int)(slash-path), path, h, attempt);
+        if (n < 0 || (size_t)n >= sizeof(stage)) break;
+        f.fd = open(stage, O_WRONLY | O_CREAT | O_EXCL, 0666);
+        if (f.fd >= 0 || errno != EEXIST) break;
+    }
     bool owned = f.fd >= 0;
     if (f.fd >= 0 && hint != LEN_UNKNOWN && hint > 0) {
         /* Pre-size the file: one FAT cluster-chain allocation instead of
@@ -966,6 +979,7 @@ static int op_send_object(const req_t *rq, resp_t *rs)
     if (f.fd >= 0) {
         /* Trim the pre-allocation if the host sent less than announced. */
         if (r == TP_OK && !res.sink_failed && res.got != hint && ftruncate(f.fd, (off_t)res.got) != 0) ok = false;
+        if (ok && fsync(f.fd) != 0) ok = false;
         if (close(f.fd) != 0) ok = false;
     }
     if (ok && hint != LEN_UNKNOWN && res.got != hint) ok = false;
@@ -1038,7 +1052,7 @@ static int op_copy_object(const req_t *rq, resp_t *rs)
     g_copy_done = 0;
     int rc = copy_tree(from, to);
     status_xfer_end(rc == 0);
-    if (rc != 0) { rm_rf(to); rs->code = RC_StoreFull; status_log("!! copy %s failed", name); return TP_OK; }
+    if (rc != 0) { /* Preserve uncertain destination ownership on failure. */ rs->code = RC_StoreFull; status_log("!! copy %s failed", name); return TP_OK; }
     uint32_t nh = objdb_add(np, name, is_dir);
     status_log("Copied %s", name);
     rs->code = RC_OK;
