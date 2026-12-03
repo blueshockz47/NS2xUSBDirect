@@ -15,3 +15,6 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Report scope
         run: echo 'Bootstrap checks only; native SDK build and hardware verification pending.'
+
+      - name: Host MTP protocol regression
+        run: make -C tests
