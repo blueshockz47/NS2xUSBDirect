@@ -897,7 +897,7 @@ static int op_send_object_info(const req_t *rq, resp_t *rs)
         if (!exists && mkdir(path, 0777) != 0) { rs->code = RC_AccessDenied; return TP_OK; }
         status_log("New folder %s", name);
     } else {
-        if (exists && S_ISDIR(st.st_mode)) { rs->code = RC_GeneralError; return TP_OK; }
+        if (exists) { rs->code = RC_AccessDenied; return TP_OK; }
         /* Refuse up front if it obviously won't fit. */
         if (csize != 0xFFFFFFFFu) {
             char root[OBJ_PATH_MAX];
@@ -908,10 +908,7 @@ static int op_send_object_info(const req_t *rq, resp_t *rs)
                 return TP_OK;
             }
         }
-        /* Create it now so the handle is real even before SendObject. */
-        int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-        if (fd < 0) { rs->code = RC_AccessDenied; return TP_OK; }
-        close(fd);
+        /* Reserve only a handle; no final file until upload completes. */
     }
 
     uint32_t h = objdb_add(parent, name, is_dir);
@@ -945,7 +942,12 @@ static int op_send_object(const req_t *rq, resp_t *rs)
     g_pend_valid = false;
     snprintf(name, sizeof(name), "%s", objdb_get(h)->name);
 
-    filesink_t f = { open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666), 0 };
+    char stage[OBJ_PATH_MAX];
+    const char *slash = strrchr(path, '/');
+    int n = snprintf(stage, sizeof(stage), "%.*s/.ns2usb-%08x.part", (int)(slash-path), path, h);
+    if (n < 0 || (size_t)n >= sizeof(stage)) { objdb_remove(h); rs->code = RC_AccessDenied; return drain_data(); }
+    filesink_t f = { open(stage, O_WRONLY | O_CREAT | O_EXCL, 0666), 0 };
+    bool owned = f.fd >= 0;
     if (f.fd >= 0 && hint != LEN_UNKNOWN && hint > 0) {
         /* Pre-size the file: one FAT cluster-chain allocation instead of
          * thousands, and an early, clean StoreFull. */
@@ -963,11 +965,15 @@ static int op_send_object(const req_t *rq, resp_t *rs)
         if (r == TP_OK && !res.sink_failed && res.got != hint && ftruncate(f.fd, (off_t)res.got) != 0) ok = false;
         if (close(f.fd) != 0) ok = false;
     }
+    if (ok && hint != LEN_UNKNOWN && res.got != hint) ok = false;
+    if (ok) {
+        struct stat existing;
+        if (stat(path, &existing) == 0 || errno != ENOENT || rename(stage, path) != 0) ok = false;
+    }
     status_xfer_end(ok);
 
     if (!ok) {
-        /* Never leave a truncated file that looks complete. */
-        unlink(path);
+        if (owned) unlink(stage);
         objdb_remove(h);
         if (f.fd < 0 || f.err) {
             status_log("!! SD   %s: write failed (%s)", name,
