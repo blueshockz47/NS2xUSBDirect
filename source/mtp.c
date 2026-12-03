@@ -863,6 +863,7 @@ static int op_send_object_info(const req_t *rq, resp_t *rs)
     bool ok;
     int r = recv_dataset(&ok);
     if (r) return r;
+    if (g_pend_valid) objdb_remove(g_pend_handle);
     g_pend_valid = false;
     if (!ok) { rs->code = RC_InvalidParameter; return TP_OK; }
 
@@ -933,6 +934,8 @@ static int op_send_object(const req_t *rq, resp_t *rs)
     char path[OBJ_PATH_MAX], sz[32], name[STATUS_LINE_LEN];
 
     if (!g_pend_valid || !objdb_valid(g_pend_handle) || !objdb_path(g_pend_handle, path, sizeof(path))) {
+        if (g_pend_valid) objdb_remove(g_pend_handle);
+        g_pend_valid = false;
         int r = drain_data();
         rs->code = RC_NoValidObjectInfo;
         return r;
