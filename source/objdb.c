@@ -15,6 +15,20 @@
 #include <string.h>
 #include <stdio.h>
 #include <sys/stat.h>
+#include <strings.h>
+static bool allowed_name(uint32_t parent, const char *name) {
+    size_t n = strlen(name);
+    if (!n || name[n-1] == '.' || name[n-1] == ' ') return false;
+    for (const unsigned char *p=(const unsigned char *)name; *p; ++p)
+        if (*p < 32 || strchr("/\\:", *p)) return false;
+    if (!strncasecmp(name, ".ns2usb-", 8)) return false;
+    if (parent == OBJ_ROOT) {
+        const char *deny[] = {"Nintendo", "kaihen", "hbmenu.nro", "atmosphere", "bootloader", "emuMMC", NULL};
+        for (int i=0; deny[i]; ++i) if (!strcasecmp(name, deny[i])) return false;
+    }
+    return true;
+}
+
 
 static obj_t    *g_objs;
 static uint32_t  g_count;     /* slots used (next handle)  */
@@ -154,6 +168,7 @@ bool objdb_path(uint32_t h, char *out, size_t out_size)
     if (depth == 0) { out[len++] = '/'; out[len] = 0; return true; }
     for (int i = depth - 1; i >= 0; i--) {
         const char *nm = g_objs[chain[i]].name;
+        if (!allowed_name(g_objs[chain[i]].parent, nm)) return false;
         size_t nl = strlen(nm);
         if (len + 1 + nl + 1 > out_size) return false;
         out[len++] = '/';
@@ -166,7 +181,7 @@ bool objdb_path(uint32_t h, char *out, size_t out_size)
 
 bool objdb_child_path(uint32_t parent, const char *name, char *out, size_t out_size)
 {
-    if (!objdb_path(parent, out, out_size)) return false;
+    if (!allowed_name(parent, name) || !objdb_path(parent, out, out_size)) return false;
     size_t len = strlen(out);
     if (len > 0 && out[len - 1] == '/') len--;   /* root path ends in '/' */
     int w = snprintf(out + len, out_size - len, "/%s", name);
@@ -185,6 +200,7 @@ uint32_t objdb_find(uint32_t parent, const char *name)
 
 uint32_t objdb_add(uint32_t parent, const char *name, bool is_dir)
 {
+    if (!allowed_name(parent, name)) return OBJ_INVALID;
     uint32_t h = objdb_find(parent, name);
     if (h != OBJ_INVALID) {
         if (g_objs[h].is_dir == (uint8_t)is_dir) return h;
