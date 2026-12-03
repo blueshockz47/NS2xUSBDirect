@@ -130,7 +130,13 @@ enum {
 #define STORAGE_ID      0x00010001u
 #define ALL_HANDLES     0xFFFFFFFFu
 #define LEN_UNKNOWN     UINT64_MAX
-#define BUF_SZ          (1u << 20)
+#ifndef NS2USB_BUFFER_MIB
+#define NS2USB_BUFFER_MIB 1
+#endif
+#if NS2USB_BUFFER_MIB != 1 && NS2USB_BUFFER_MIB != 2 && NS2USB_BUFFER_MIB != 4
+#error NS2USB_BUFFER_MIB must be 1, 2 or 4
+#endif
+#define BUF_SZ          (NS2USB_BUFFER_MIB * (1u << 20))
 #define CMD_BUF_SZ      0x1000u
 #define XFER_TIMEOUT_MS 20000u
 #define DATASET_CAP     (16u << 20)
