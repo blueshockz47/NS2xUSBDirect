@@ -297,6 +297,18 @@ def run(root, mps_label):
         rc, _, _ = h.op(0x100C, (STORAGE, 0), data_out=object_info(protected, 3))
         check(rc != OK, f"protected name rejected: {protected}")
 
+    # An abandoned reservation must not create a visible file.
+    rc, rp, _ = h.op(0x100C, (STORAGE, 0), data_out=object_info("abandoned.bin", 3))
+    check(rc == OK and not os.path.exists(os.path.join(root, "abandoned.bin")), "reservation only")
+    rc, rp, _ = h.op(0x100C, (STORAGE, 0), data_out=object_info("replacement.bin", 3))
+    check(rc == OK, "replace pending reservation")
+    orphan = os.path.join(root, f".ns2usb-{rp[2]:08x}-000.part")
+    with open(orphan, "wb") as out: out.write(b"preserve orphan")
+    rc, _, _ = h.op(0x100D, (), data_out=b"new")
+    check(rc == OK and open(orphan, "rb").read() == b"preserve orphan", "orphan collision safely bypassed")
+    check(open(os.path.join(root, "replacement.bin"), "rb").read() == b"new", "replacement uploaded")
+    check(not os.path.exists(os.path.join(root, "abandoned.bin")), "abandoned file absent")
+    os.unlink(orphan)
     print(f"[{mps_label}] folders / move / rename / copy / delete")
     rc, rp, _ = h.op(0x100C, (STORAGE, 0), data_out=object_info("Nuova cartella 🎮", 0, fmt=0x3001))
     check(rc == OK and os.path.isdir(os.path.join(root, "Nuova cartella 🎮")), "mkdir unicode")
