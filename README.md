@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./CBC0A9B0-FD4D-45F2-B2A5-88C760B9AAC3.png" alt="NS2xUSBDirect logo" width="220">
+</p>
+
 # NS2xUSBDirect
 
 **Plug in. Launch. Transfer.**
