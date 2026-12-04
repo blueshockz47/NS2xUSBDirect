@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include "status.h"
 #include "dashboard.h"
+#include "version.h"
 static EGLDisplay d=EGL_NO_DISPLAY;
 static EGLSurface s=EGL_NO_SURFACE;
 static EGLContext c=EGL_NO_CONTEXT;
@@ -49,10 +50,16 @@ static void label(int x,int y,int z,unsigned color,const char *p){
  else if(k=='+'){rect(x,y+3*z,5*z,z,color);rect(x+2*z,y+z,z,5*z,color);}
  else if(k!=' ') {rect(x,y,5*z,z,color);rect(x+4*z,y,z,4*z,color);rect(x+2*z,y+3*z,3*z,z,color);rect(x+2*z,y+6*z,z,z,color);}
  }}
+bool dashboard_blank(void){
+ glDisable(GL_SCISSOR_TEST);
+ glClearColor(0,0,0,1);
+ glClear(GL_COLOR_BUFFER_BIT);
+ return eglSwapBuffers(d,s)==EGL_TRUE;
+}
 bool dashboard_draw(const app_status_t *st,bool valid,uint64_t freeb,uint64_t total,bool activity){
  char t[128];const char *states[]={"STARTING","CONNECT USB DATA CABLE","CONNECTED","READY","TRANSFERRING","ERROR"};
  glEnable(GL_SCISSOR_TEST);rect(0,0,1280,720,0x101722);
- label(48,38,5,0x54cbe8,"NS2XUSBDIRECT");label(48,100,2,0xaab5c5,"USB FILE TRANSFER / 0.3.0");
+ label(48,38,5,0x54cbe8,"NS2XUSBDIRECT");label(48,100,2,0xaab5c5,"USB FILE TRANSFER / " APP_VERSION);
  rect(48,145,1184,125,0x1e293b);
  label(72,165,4,st->state==ST_ERROR?0xff7777:0x65e5a0,states[(unsigned)st->state<6?st->state:5]);
  label(72,215,3,0xffffff,st->usb_speed_mps>=1024?"USB 3 SUPERSPEED":st->usb_speed_mps>=512?"USB 2 HIGH SPEED":"USB LINK");
@@ -73,6 +80,6 @@ bool dashboard_draw(const app_status_t *st,bool valid,uint64_t freeb,uint64_t to
  }else if(st->state==ST_ERROR){label(72,425,2,0xff7777,st->error);}
  else if(activity&&st->log_head){label(72,425,3,0x54cbe8,"RECENT ACTIVITY");label(72,475,2,0xffffff,st->log[(st->log_head-1)%STATUS_LOG_LINES]);}
  else{label(72,425,3,0x54cbe8,"OPEN YOUR PC FILE MANAGER");label(72,475,2,0xffffff,"DRAG FILES IN OR OUT. KEEP THIS APP OPEN.");}
- label(48,650,3,0xaab5c5,"X ACTIVITY");label(850,650,3,0xaab5c5,"+ SAFE EXIT");
+ label(48,650,3,0xaab5c5,"X ACTIVITY");label(420,650,3,0xaab5c5,"A SCREEN OFF / WAKE");label(980,650,3,0xaab5c5,"+ SAFE EXIT");
  glDisable(GL_SCISSOR_TEST);return eglSwapBuffers(d,s)==EGL_TRUE;
 }

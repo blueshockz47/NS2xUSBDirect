@@ -16,8 +16,8 @@
 #include "status.h"
 #include "transport.h"
 #include "dashboard.h"
-
-#define APP_VERSION "0.4.0-rc1"
+#include "screen_off.h"
+#include "version.h"
 #define W 78   /* usable console columns (80 minus margins) */
 #define ROWS 45   /* console rows (1-based; the last one must not end in \n) */
 #define CREDIT "made by @venustrikes"
@@ -195,6 +195,7 @@ static void draw(const app_status_t *st)
 
     printf(EOL);
     printf("  " C_DIM "Windows: This PC > Nintendo Switch 2   macOS: OpenMTP   Linux: file manager" C_RST EOL);
+    printf("  " C_HI "[A] Screen off / wake" C_RST "   Do not press POWER during a transfer." EOL);
     printf("\x1b[J");   /* clear anything below */
 
     /* Credit, centered on the last row. No newline after it: a newline on the
@@ -222,18 +223,36 @@ static void read_serial(char *out, size_t sz)
     }
 }
 
+static bool set_backlight_off(bool off)
+{
+    Result rc = appletSetLcdBacklightOffEnabled(off);
+    if (off && R_FAILED(rc))
+        status_log("Display request (%s): 0x%X", off ? "off" : "restore", rc);
+    return R_SUCCEEDED(rc);
+}
+
+static bool g_graphical;
+static bool blank_display(void)
+{
+    if (g_graphical) return dashboard_blank();
+    printf("\x1b[0m\x1b[2J\x1b[1;1H");
+    consoleUpdate(NULL);
+    return true;
+}
+
 int main(int argc, char **argv)
 {
     (void)argc; (void)argv;
     status_init();
-    bool graphical = dashboard_open();
-    if (!graphical) consoleInit(NULL);
+    g_graphical = dashboard_open();
+    if (!g_graphical) consoleInit(NULL);
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     PadState pad;
     padInitializeDefault(&pad);
 
     /* No dimming / auto-sleep mid-transfer: sleep would drop the USB link. */
-    appletSetMediaPlaybackState(true);
+    bool keep_awake = R_SUCCEEDED(appletSetMediaPlaybackState(true));
+    if (!keep_awake) status_log("Screen-off unavailable: could not prevent auto-sleep.");
 
     char serial[32];
     read_serial(serial, sizeof(serial));
@@ -277,11 +296,30 @@ int main(int argc, char **argv)
         }
     }
 
-    if (!graphical) printf("\x1b[2J");
+    if (!g_graphical) printf("\x1b[2J");
     uint64_t last_draw = 0;
+    screen_mode_t display = SCREEN_VISIBLE;
+    const screen_ops_t screen = {set_backlight_off, blank_display};
     while (appletMainLoop()) {
         padUpdate(&pad);
         uint64_t keys = padGetButtonsDown(&pad);
+        bool press_screen = (keys & HidNpadButton_A) != 0;
+        bool foreground = appletGetFocusState() == AppletFocusState_InFocus;
+        bool handheld = appletGetOperationMode() == AppletOperationMode_Handheld;
+        if (press_screen && display == SCREEN_VISIBLE && (!keep_awake || !worker_running))
+            status_log("Screen-off requires a running USB service and auto-sleep protection.");
+        if (screen_step(&display, screen, press_screen, foreground,
+                        worker_running && keep_awake, handheld)) {
+            /* Consume the wake press and any simultaneous Exit; don't redraw
+             * or query the SD while the screen is off. USB keeps running. */
+            last_draw = 0;
+            svcSleepThread(display == SCREEN_RESTORING ? 250000000 : 16000000);
+            continue;
+        }
+        if (!foreground) {
+            svcSleepThread(16000000);
+            continue;
+        }
         if (keys & HidNpadButton_Plus) {
             app_status_t st;
             status_snapshot(&st);
@@ -297,24 +335,26 @@ int main(int argc, char **argv)
             status_snapshot(&st);
             /* Avoid competing SD metadata requests during streaming. */
             if (st.state != ST_TRANSFER) refresh_sd_space();
-            if (graphical && !dashboard_draw(&st,g_sd_valid,g_sd_free,g_sd_total,g_activity)) {
-                dashboard_close(); graphical=false; consoleInit(NULL);
+            if (g_graphical && !dashboard_draw(&st,g_sd_valid,g_sd_free,g_sd_total,g_activity)) {
+                dashboard_close(); g_graphical=false; consoleInit(NULL);
             }
-            if (!graphical) { draw(&st); consoleUpdate(NULL); }
+            if (!g_graphical) { draw(&st); consoleUpdate(NULL); }
         }
         svcSleepThread(16000000ull);
     }
 
     /* Shutdown: the worker polls g_stop every 100 ms inside every USB wait. */
+    screen_restore(&display, screen);
     g_stop = 1;
     if (worker_running) {
-        if (!graphical) { printf("\x1b[2J\x1b[1;1H  Closing USB connection...\n"); consoleUpdate(NULL); }
+        if (!g_graphical) { printf("\x1b[2J\x1b[1;1H  Closing USB connection...\n"); consoleUpdate(NULL); }
         threadWaitForExit(&g_worker);
         threadClose(&g_worker);
         tp_exit();
     }
     mtp_exit();
-    appletSetMediaPlaybackState(false);
-    if (graphical) dashboard_close(); else consoleExit(NULL);
+    if (display == SCREEN_RESTORING) screen_restore(&display, screen);
+    if (keep_awake) appletSetMediaPlaybackState(false);
+    if (g_graphical) dashboard_close(); else consoleExit(NULL);
     return 0;
 }
