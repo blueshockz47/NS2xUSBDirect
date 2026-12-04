@@ -8,4 +8,4 @@ USB Tool: https://github.com/ignotusbucius/usbtool-ns2 — README blob d0119bf61
 
 DBI: functional reference only.
 
-SDK candidate: ounce-devkit with libounce/libkaihen. Exact versions, device-mode symbols, permissions and negotiated link speed pending verification. No third-party code imported.
+SDK candidate: ounce-devkit with libounce/libkaihen. Exact versions, device-mode symbols, permissions and negotiated link speed pending verification. OunceMTP was imported in Batch B; see mtp-import.md for the pinned revision and preserved ISC terms.

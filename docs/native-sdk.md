@@ -1,5 +1,15 @@
-# Native build audit
+# Native build
 
-OunceMTP upstream https://github.com/venustrikes/ouncemtp at 46c3056251e21e3a39a92ddc9b9881b4df6ccc2a has an ISC LICENSE and Switch 2 Makefile. KaiDump source/mtp/README.md identifies that exact revision. Its transport uses usb:ds, async endpoint operations and optional SuperSpeed descriptors; its responder implements SendObject, GetObject and DeleteObject with two 1 MiB buffers. Prefer standalone upstream for Batch B. No code imported yet. Verify individual notices and protect SD paths before enabling writes.
+NS2xUSBDirect uses libounce, the Switch 2 CPU flags, and OunceVK's EGL backend. The NRO contains a 256×256 launcher image converted from the project's original artwork.
 
-CI candidate ounce-devkit source revision 707bcc9f2ce4042bd34eff03b6d3f7eb2670aa2b. Docker build isolates SDK from existing CI host. Package versions are recorded at build time; Docker base and package contents are not yet immutable. Existing Steam Machine SDK identity remains unverified. Probe is not an MTP server and does not open USB services.
+Build with a provisioned Switch 2 SDK:
+
+```sh
+make DEVKITPRO=/opt/devkitpro
+make -C tests
+python3 -m unittest discover -s tests -v
+```
+
+The existing native GitHub Actions workflow builds the ounce-devkit source at revision `707bcc9f2ce4042bd34eff03b6d3f7eb2670aa2b` in an isolated container. Its artifact includes the toolchain package inventory and checksums. The v0.4.0-rc1 local build uses libounce 20261127-1 and OunceVK 20261123.1-1, matching the prior verified GitHub build's SDK package versions. The Steam Machine runner has not been verified for this repository.
+
+The host suite uses anonymous pipes, tests 512- and 1024-byte USB packet models with 1 MiB and 4 MiB transfer buffers, and includes cancellation and destination safety checks. It does not certify physical USB enumeration, SS negotiation, cable behavior, or SD card durability. Keep the hardware checklist small and use a disposable folder.

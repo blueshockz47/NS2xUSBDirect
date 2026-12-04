@@ -1,6 +1,6 @@
 /*
- * Host test driver: serves MTP for `root` over a connected Unix socket.
- *   host_mtp <root-dir> <socket-path>
+ * Host test driver: serves MTP for `root` over stdin and stdout.
+ *   host_mtp <root-dir>
  * SPDX-License-Identifier: ISC
  */
 #include "../source/mtp.h"
@@ -9,21 +9,9 @@
 
 #include <stdio.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <sys/un.h>
-#include <unistd.h>
-
-extern int g_tp_fd;
-
 int main(int argc, char **argv)
 {
-    if (argc != 3) { fprintf(stderr, "usage: %s root socket\n", argv[0]); return 2; }
-
-    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
-    struct sockaddr_un sa = { .sun_family = AF_UNIX };
-    snprintf(sa.sun_path, sizeof(sa.sun_path), "%s", argv[2]);
-    if (connect(fd, (struct sockaddr *)&sa, sizeof(sa)) != 0) { perror("connect"); return 1; }
-    g_tp_fd = fd;
+    if (argc != 2) { fprintf(stderr, "usage: %s root\n", argv[0]); return 2; }
 
     static volatile int stop = 0;
     mtp_config_t cfg = {

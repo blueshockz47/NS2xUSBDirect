@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: ISC
  *
  * Implements the device side of MTP 1.0 over the USB "Still Image" bulk-only
- * transport (PIMA 15740 + MTP 1.1 spec), plus the Android edit extensions
- * that libmtp/gvfs use for random-access writes. One storage is exposed:
+ * transport (PIMA 15740 + MTP 1.1 spec), plus Android 64-bit partial reads.
+ * Uploads are staged instead of edited in place. One storage is exposed:
  * the SD card root.
  *
  * Transaction shape (all little-endian):
@@ -72,9 +72,6 @@ enum {
     OP_SetObjectReferences      = 0x9811,
     OP_AndroidGetPartialObject64 = 0x95C1,
     OP_AndroidSendPartialObject  = 0x95C2,
-    OP_AndroidTruncateObject     = 0x95C3,
-    OP_AndroidBeginEditObject    = 0x95C4,
-    OP_AndroidEndEditObject      = 0x95C5,
 };
 
 enum {
@@ -150,8 +147,7 @@ static const uint16_t k_ops[] = {
     OP_GetObjectPropsSupported, OP_GetObjectPropDesc, OP_GetObjectPropValue,
     OP_SetObjectPropValue, OP_GetObjectPropList, OP_GetObjectReferences,
     OP_SetObjectReferences,
-    OP_AndroidGetPartialObject64, OP_AndroidSendPartialObject,
-    OP_AndroidTruncateObject, OP_AndroidBeginEditObject, OP_AndroidEndEditObject,
+    OP_AndroidGetPartialObject64,
 };
 
 static const uint16_t k_props[] = {
@@ -1250,53 +1246,14 @@ static int op_set_device_prop_value(const req_t *rq, resp_t *rs)
     return r;
 }
 
-/* Android extensions: in-place edits (gvfs / Android File Transfer). */
-
-static int op_send_partial_object(const req_t *rq, resp_t *rs)
+/* Android partial reads are supported. Stale host clients may still send an
+ * in-place write; consume its data without touching the SD card. */
+static int op_write_unsupported(const req_t *rq, resp_t *rs)
 {
-    char path[OBJ_PATH_MAX];
-    obj_t *o = objdb_get(rq->p[0]);
-    if (rq->np < 4 || !o || rq->p[0] == OBJ_ROOT || o->is_dir || !objdb_path(rq->p[0], path, sizeof(path))) {
-        int r = drain_data();
-        rs->code = rq->np < 4 ? RC_InvalidParameter : RC_InvalidObjectHandle;
-        return r;
-    }
-    uint64_t off = (uint64_t)rq->p[1] | (uint64_t)rq->p[2] << 32;
-    filesink_t f = { open(path, O_WRONLY), 0 };
-    if (f.fd >= 0 && lseek(f.fd, (off_t)off, SEEK_SET) < 0) { close(f.fd); f.fd = -1; }
-    rx_result_t res;
-    int r = rx_stream(rq->p[3], f.fd >= 0 ? file_sink : NULL, &f, &res, false);
-    if (f.fd >= 0 && close(f.fd) != 0) f.err = EIO;
-    if (r) return r;
-    if (f.fd < 0 || f.err || res.sink_failed) rs->code = f.err == ENOSPC ? RC_StoreFull : RC_GeneralError;
-    else rs->code = res.complete ? RC_OK : RC_IncompleteTransfer;
-    rs->p[0] = (uint32_t)res.got;
-    rs->np = 1;
-    return TP_OK;
-}
-
-static int op_truncate_object(const req_t *rq, resp_t *rs)
-{
-    char path[OBJ_PATH_MAX];
-    obj_t *o = objdb_get(rq->p[0]);
-    if (rq->np < 3 || !o || rq->p[0] == OBJ_ROOT || o->is_dir || !objdb_path(rq->p[0], path, sizeof(path))) {
-        rs->code = rq->np < 3 ? RC_InvalidParameter : RC_InvalidObjectHandle;
-        return TP_OK;
-    }
-    int fd = open(path, O_WRONLY);
-    bool ok = fd >= 0 && ftruncate(fd, (off_t)((uint64_t)rq->p[1] | (uint64_t)rq->p[2] << 32)) == 0;
-    if (fd >= 0 && close(fd) != 0) ok = false;
-    rs->code = ok ? RC_OK : RC_GeneralError;
-    return TP_OK;
-}
-
-static int op_edit_object(const req_t *rq, resp_t *rs)
-{
-    /* Begin/EndEditObject: each partial op opens the file itself, so there is
-     * no edit state to keep; just validate the handle. */
-    obj_t *o = objdb_get(rq->p[0]);
-    rs->code = (!o || rq->p[0] == OBJ_ROOT || o->is_dir) ? RC_InvalidObjectHandle : RC_OK;
-    return TP_OK;
+    (void)rq;
+    int r = drain_data();
+    rs->code = RC_OperationNotSupported;
+    return r;
 }
 
 /* ---- dispatch ------------------------------------------------------------- */
@@ -1332,10 +1289,7 @@ static op_fn lookup_op(uint16_t code)
         case OP_GetObjectReferences:       return op_get_object_references;
         case OP_SetObjectReferences:       return op_set_object_references;
         case OP_AndroidGetPartialObject64: return op_get_partial_object64;
-        case OP_AndroidSendPartialObject:  return op_send_partial_object;
-        case OP_AndroidTruncateObject:     return op_truncate_object;
-        case OP_AndroidBeginEditObject:    return op_edit_object;
-        case OP_AndroidEndEditObject:      return op_edit_object;
+        case OP_AndroidSendPartialObject:  return op_write_unsupported;
         default:                           return NULL;
     }
 }

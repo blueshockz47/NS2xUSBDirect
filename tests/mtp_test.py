@@ -9,7 +9,7 @@ so a missing or extra zero-length packet shows up as a framing failure.
 
 usage: mtp_test.py <host_mtp binary> [mps]
 """
-import os, random, shutil, socket, struct, subprocess, sys, tempfile, time
+import os, random, shutil, select, struct, subprocess, sys, tempfile, time
 
 BIN = sys.argv[1]
 MPS = int(sys.argv[2]) if len(sys.argv) > 2 else 512
@@ -132,16 +132,30 @@ class Host:
         return cd, rparams, data
 
 
+class PipePair:
+    def __init__(self, process):
+        self.input = process.stdin
+        self.output = process.stdout
+
+    def sendall(self, data):
+        fd = self.input.fileno()
+        tail = memoryview(data)
+        while tail:
+            tail = tail[os.write(fd, tail):]
+
+    def recv(self, count):
+        fd = self.output.fileno()
+        if not select.select([fd], [], [], 30)[0]:
+            raise TimeoutError("MTP test timed out waiting for a response")
+        return os.read(fd, count)
+
+
 def run(root, mps_label):
-    sockpath = tempfile.mktemp(prefix="mtp", suffix=".sock")
-    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    srv.bind(sockpath); srv.listen(1)
-    env = dict(os.environ, MTP_MPS=str(MPS), ASAN_OPTIONS="detect_leaks=1")
-    proc = subprocess.Popen([BIN, root, sockpath], env=env, stderr=subprocess.PIPE, text=True)
-    srv.settimeout(10)
-    conn, _ = srv.accept()
-    conn.settimeout(30)
-    h = Host(conn)
+    env = dict(os.environ, MTP_MPS=str(MPS))
+    env.setdefault("ASAN_OPTIONS", "detect_leaks=1")
+    proc = subprocess.Popen([BIN, root], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE)
+    h = Host(PipePair(proc))
     rnd = random.Random(1234)
 
     print(f"[{mps_label}] device info / session")
@@ -155,6 +169,8 @@ def run(root, mps_label):
     check(p.o == len(d), "DeviceInfo trailing bytes")
     for need in (0x1001, 0x1002, 0x1007, 0x1009, 0x100C, 0x100D, 0x9805, 0x95C1):
         check(need in ops, f"op {need:#x} advertised")
+    for unsupported in (0x95C2, 0x95C3, 0x95C4, 0x95C5):
+        check(unsupported not in ops, "in-place editing is not advertised")
     check(0xD402 in devprops and fmts == [0x3000, 0x3001], "devprops/formats")
     check(manu == "Nintendo" and serial == "TEST0001", "strings")
 
@@ -309,6 +325,7 @@ def run(root, mps_label):
     check(open(os.path.join(root, "replacement.bin"), "rb").read() == b"new", "replacement uploaded")
     check(not os.path.exists(os.path.join(root, "abandoned.bin")), "abandoned file absent")
     os.unlink(orphan)
+    existing_small = open(os.path.join(root, "small.txt"), "rb").read()
     print(f"[{mps_label}] folders / move / rename / copy / delete")
     rc, rp, _ = h.op(0x100C, (STORAGE, 0), data_out=object_info("Nuova cartella 🎮", 0, fmt=0x3001))
     check(rc == OK and os.path.isdir(os.path.join(root, "Nuova cartella 🎮")), "mkdir unicode")
@@ -343,24 +360,20 @@ def run(root, mps_label):
     h.op(0x1007, (STORAGE, 0, 0xFFFFFFFF))
     rc, _, _ = h.op(0x1008, (ih,)); check(rc == 0x2009, "vanished file drops its handle on re-list")
 
-    print(f"[{mps_label}] android edit ops")
-    hd = names["small.txt"][0]
-    rc, _, _ = h.op(0x95C4, (hd,)); check(rc == OK, "BeginEdit")
-    rc, rp, _ = h.op(0x95C2, (hd, 2, 0, 3), data_out=b"XYZ"); check(rc == OK and rp == [3], "SendPartialObject")
-    rc, _, _ = h.op(0x95C3, (hd, 6, 0)); check(rc == OK, "TruncateObject")
-    rc, _, _ = h.op(0x95C5, (hd,)); check(rc == OK, "EndEdit")
-    check(open(os.path.join(root, "small.txt"), "rb").read() == b"heXYZ ", "edit result")
+    check(open(os.path.join(root, "small.txt"), "rb").read() == existing_small,
+          "copy and move leave unrelated existing files intact")
 
     rc, _, _ = h.op(0x1003); check(rc == OK, "CloseSession")
     rc, _, _ = h.op(0x1007, (STORAGE, 0, 0xFFFFFFFF)); check(rc == 0x2003, "closed session")
 
-    conn.close()
+    proc.stdin.close()
+    proc.stdin = None
     try:
-        _, err = proc.communicate(timeout=20)
+        _, err_bytes = proc.communicate(timeout=20)
     except subprocess.TimeoutExpired:
-        proc.kill(); _, err = proc.communicate()
+        proc.kill(); _, err_bytes = proc.communicate()
         check(False, "responder did not exit on disconnect")
-    srv.close(); os.unlink(sockpath)
+    err = err_bytes.decode(errors="replace")
     check(proc.returncode == 0, f"responder exit code {proc.returncode}")
     check("ERROR: AddressSanitizer" not in err and "runtime error" not in err, "sanitizers clean")
     check("PC disconnected" in err, "disconnect logged")
@@ -368,6 +381,38 @@ def run(root, mps_label):
         print(err[-4000:])
     else:
         print("  responder log tail:\n    " + "\n    ".join(l for l in err.splitlines() if l.startswith(("LOG", "TOTALS")))[-1500:])
+
+
+def run_interrupted_upload(root):
+    env = dict(os.environ, MTP_MPS=str(MPS))
+    env.setdefault("ASAN_OPTIONS", "detect_leaks=1")
+    proc = subprocess.Popen([BIN, root], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE)
+    h = Host(PipePair(proc))
+    try:
+        rc, _, _ = h.op(0x1002, (1,))
+        check(rc == OK, "open a fresh transfer session")
+        name, size = "cancelled-upload.bin", 3 * (1 << 20)
+        rc, _, _ = h.op(0x100C, (STORAGE, 0xFFFFFFFF), data_out=object_info(name, size))
+        check(rc == OK, "reserve a file for an interrupted copy")
+        h.tid += 1
+        h.out_transfer(struct.pack("<IHHI", 12, CMD, 0x100D, h.tid))
+        h.out_transfer(struct.pack("<IHHI", 12 + size, DATA, 0x100D, h.tid) + b"x" * (MPS - 12))
+        deadline = time.monotonic() + 3
+        while not any(n.startswith(".ns2usb-") for n in os.listdir(root)) and time.monotonic() < deadline:
+            time.sleep(0.01)
+        check(any(n.startswith(".ns2usb-") for n in os.listdir(root)), "the upload entered the staging phase")
+        proc.stdin.close()
+        proc.stdin = None
+        _, err_bytes = proc.communicate(timeout=10)
+        check(proc.returncode == 0 and b"runtime error" not in err_bytes and
+              b"ERROR: AddressSanitizer" not in err_bytes, "clean disconnect during upload")
+        check(not os.path.exists(os.path.join(root, name)), "interrupted copy is never published")
+        check(not any(n.startswith(".ns2usb-") for n in os.listdir(root)), "interrupted copy removes its own staging file")
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.communicate()
 
 
 def make_fixture():
@@ -390,6 +435,7 @@ if __name__ == "__main__":
     t = time.time()
     try:
         run(root, f"mps={MPS}")
+        run_interrupted_upload(root)
     finally:
         shutil.rmtree(root, ignore_errors=True)
     print(f"\n{CHECKS - len(FAILS)}/{CHECKS} checks passed in {time.time() - t:.1f}s")

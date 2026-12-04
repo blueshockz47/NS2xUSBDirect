@@ -17,7 +17,7 @@
 #include "transport.h"
 #include "dashboard.h"
 
-#define APP_VERSION "0.3.0"
+#define APP_VERSION "0.4.0-rc1"
 #define W 78   /* usable console columns (80 minus margins) */
 #define ROWS 45   /* console rows (1-based; the last one must not end in \n) */
 #define CREDIT "made by @venustrikes"
@@ -257,19 +257,24 @@ int main(int argc, char **argv)
     bool worker_running = false;
     Result trc = 0;
     if (!mtp_init(&cfg)) {
-        status_set_error("Out of memory allocating the 2 MiB of transfer buffers.");
+        status_set_error("Could not initialize SD storage or transfer buffers.");
     } else if (tp_init() != TP_OK) {
         u32 rc = tp_last_result();
         status_set_error("USB setup failed at \"%s\": error %04u-%04u (0x%X). Details under Recent activity.",
                          tp_last_step(), 2000 + R_MODULE(rc), R_DESCRIPTION(rc), rc);
         status_log("!! USB %s: %04u-%04u (0x%X)", tp_last_step(), 2000 + R_MODULE(rc), R_DESCRIPTION(rc), rc);
-    } else if (R_FAILED(trc = threadCreate(&g_worker, worker_main, NULL, NULL, 0x20000, 0x2B, -2)) ||
-               R_FAILED(trc = threadStart(&g_worker))) {
-        status_set_error("Could not start the transfer thread: error %04u-%04u (0x%X).",
-                         2000 + R_MODULE(trc), R_DESCRIPTION(trc), trc);
-        tp_exit();
     } else {
-        worker_running = true;
+        trc = threadCreate(&g_worker, worker_main, NULL, NULL, 0x20000, 0x2B, -2);
+        if (R_SUCCEEDED(trc)) {
+            trc = threadStart(&g_worker);
+            if (R_FAILED(trc)) threadClose(&g_worker);
+            else worker_running = true;
+        }
+        if (!worker_running) {
+            status_set_error("Could not start the transfer thread: error %04u-%04u (0x%X).",
+                             2000 + R_MODULE(trc), R_DESCRIPTION(trc), trc);
+            tp_exit();
+        }
     }
 
     if (!graphical) printf("\x1b[2J");
@@ -277,7 +282,12 @@ int main(int argc, char **argv)
     while (appletMainLoop()) {
         padUpdate(&pad);
         uint64_t keys = padGetButtonsDown(&pad);
-        if (keys & HidNpadButton_Plus) break;
+        if (keys & HidNpadButton_Plus) {
+            app_status_t st;
+            status_snapshot(&st);
+            if (st.state != ST_TRANSFER) break;
+            status_log("Wait for the transfer or cancel it on your computer.");
+        }
         if (keys & HidNpadButton_X) g_activity = !g_activity;
 
         uint64_t now = status_now_ms();

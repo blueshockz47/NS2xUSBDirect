@@ -1,6 +1,6 @@
 /*
- * Host-side transport for tests: emulates a USB bulk IN/OUT pair over a
- * Unix stream socket. Each USB *transfer* is one frame: [u32 len][bytes].
+ * Host-side transport for tests: emulates a USB bulk IN/OUT pair over
+ * a pair of anonymous pipes. Each USB *transfer* is one frame: [u32 len][bytes].
  *
  * Emulated semantics (the ones the MTP code depends on):
  *  - OUT: a posted read completes with min(posted, bytes left in the host's
@@ -23,7 +23,8 @@
 #include <string.h>
 #include <unistd.h>
 
-int g_tp_fd = -1;
+int g_tp_in = STDIN_FILENO;
+int g_tp_out = STDOUT_FILENO;
 static uint32_t g_mps = 512;
 static int g_eof;
 
@@ -38,11 +39,11 @@ static int read_full(void *p, size_t n, uint32_t timeout_ms)
 {
     uint8_t *b = p;
     while (n) {
-        struct pollfd pf = { g_tp_fd, POLLIN, 0 };
+        struct pollfd pf = { g_tp_in, POLLIN, 0 };
         int pr = poll(&pf, 1, timeout_ms ? (int)timeout_ms : -1);
         if (pr == 0) return TP_TIMEOUT;
         if (pr < 0) return TP_ERROR;
-        ssize_t r = read(g_tp_fd, b, n);
+        ssize_t r = read(g_tp_in, b, n);
         if (r <= 0) { g_eof = 1; return TP_DISCONNECTED; }
         b += r; n -= (size_t)r;
     }
@@ -53,7 +54,7 @@ static int write_full(const void *p, size_t n)
 {
     const uint8_t *b = p;
     while (n) {
-        ssize_t r = write(g_tp_fd, b, n);
+        ssize_t r = write(g_tp_out, b, n);
         if (r <= 0) { g_eof = 1; return TP_DISCONNECTED; }
         b += r; n -= (size_t)r;
     }

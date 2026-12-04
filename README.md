@@ -6,11 +6,11 @@
 
 **Plug in. Launch. Transfer.**
 
-NS2xUSBDirect is a native USB MTP file transfer utility for Nintendo Switch 2, designed to make moving files between your computer and microSD Express card simple, fast and convenient.
+NS2xUSBDirect is an **SD-only** USB MTP file transfer utility for Nintendo Switch 2, designed to make moving files between your computer and microSD Express card simple, fast and convenient.
 
 No Wi-Fi. No FTP. No companion app.
 
-> **Development preview:** Private development is ongoing. The first public release is planned as v1.0.0-Stable. Hardware compatibility and transfer speeds have not yet been verified.
+> **v0.4.0-rc1 hardware test:** The native build and host tests passed. USB enumeration, SuperSpeed negotiation, transfer speeds and SD-card behavior are still unverified on Switch 2.
 
 ## Features
 
@@ -34,9 +34,9 @@ Final supported homebrew and operating system versions will be confirmed before 
 
 ## Installation
 
-Once the first stable release is available:
+Use the private hardware-test ZIP:
 
-1. Download `NS2xUSBDirect.nro` from the Releases page.
+1. Extract `NS2xUSBDirect.nro` from the test ZIP.
 2. Copy it to `sdmc:/switch/NS2xUSBDirect/NS2xUSBDirect.nro`.
 3. Open your homebrew launcher and select NS2xUSBDirect.
 
@@ -47,25 +47,21 @@ Once the first stable release is available:
 3. Copy files and folders in either direction.
 4. Wait for transfers to finish before pressing **+** to exit or disconnecting the cable.
 
-MTP exposes portable storage rather than a conventional USB disk drive. No NAND access or title installation is provided.
+MTP appears as a portable device, not a drive letter. No NAND access or title installation is provided. Existing files are not replaced by ordinary uploads; use a different name. The app does allow explicit file moves, renames and deletion outside protected locations, so use a disposable folder for the first test. Avoid writing to the card from another app during a transfer.
 
-## Development roadmap
+## Hardware test
 
-| Milestone | Status |
-| --- | --- |
-| A — Foundation and CI | Complete |
-| B — Bidirectional MTP and filesystem safety | Final safety verification pending |
-| C — Performance and graphical interface | In development |
-| D — Consolidated hardware testing | Planned |
-| E — v1.0.0-Stable | Planned |
+1. Use a known USB data cable. Open the device in Windows File Explorer or KDE Dolphin and create a disposable test folder.
+2. Copy one file from the computer to the Switch and back. Compare the size or SHA-256, then check one large file and the indicated USB link speed.
+3. Cancel a copy before completion and reconnect. Verify that no incomplete file appeared under its final name, then complete a fresh copy. Test only with disposable files.
 
-The latest verified host regression passed **4,646/4,646 checks**. Native graphical compilation and hardware validation remain pending.
+We will tag a stable release after real hardware passes. Steam Machine runner registration has not been verified for this repository.
 
 ## Credits and licensing
 
 Built on [OunceMTP](https://github.com/venustrikes/ouncemtp), with its [ISC license and attribution](licenses/OunceMTP-ISC.txt) preserved. Developed using [ounce-devkit](https://github.com/ouncebrew/ounce-devkit).
 
-See [upstream audit](docs/upstream.md) and [MTP integration notes](docs/mtp-import.md) for technical details. Final project licensing will be confirmed before public release.
+See [upstream audit](docs/upstream.md) and [MTP integration notes](docs/mtp-import.md) for technical details.
 
 ---
 
