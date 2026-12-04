@@ -10,6 +10,10 @@ Copy files between your computer and your Nintendo Switch 2 microSD Express card
 
 [Release notes and test build](docs/releases/v0.4.0-rc3.md) · [Hardware checklist](docs/release-checklist.md)
 
+## Dashboard preview
+
+![NS2xUSBDirect dashboard preview](./preview.jpg)
+
 ## Quick start
 
 1. Extract the test ZIP and copy its `switch` folder to the root of your SD card. The app belongs at `/switch/NS2xUSBDirect/NS2xUSBDirect.nro`.
