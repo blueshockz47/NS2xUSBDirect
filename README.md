@@ -10,7 +10,7 @@ NS2xUSBDirect is an **SD-only** USB MTP file transfer utility for Nintendo Switc
 
 No Wi-Fi. No FTP. No companion app.
 
-> **v0.4.0-rc2 hardware test:** The native build and host tests passed. USB enumeration, SuperSpeed negotiation, transfer speeds and SD-card behavior are still unverified on Switch 2.
+> **v0.4.0-rc3 hardware test:** The native build and host tests passed. USB enumeration, SuperSpeed negotiation, transfer speeds and SD-card behavior are still unverified on Switch 2.
 
 ## Features
 
@@ -18,7 +18,8 @@ No Wi-Fi. No FTP. No companion app.
 - Bidirectional file transfers between your computer and SD card.
 - USB SuperSpeed support and asynchronous transfer buffering.
 - Large-file handling and protected system paths.
-- Graphical dashboard with connection status, storage capacity, transfer progress and speed.
+- Glass-style graphical dashboard with connection status, transfer progress and speed, storage capacity, and recent activity.
+- Crisp scalable type. The dashboard requests the console’s current display resolution and shows the actual render size in the footer. A docked 4K setup can use a 3840 × 2160 surface when supported; the app falls back if the higher resolution cannot be presented.
 - Screen-off mode for long transfers, with A to wake.
 - Console fallback and safe shutdown.
 
@@ -63,6 +64,8 @@ We will tag a stable release after real hardware passes. Steam Machine runner re
 ## Credits and licensing
 
 Built on [OunceMTP](https://github.com/venustrikes/ouncemtp), with its [ISC license and attribution](licenses/OunceMTP-ISC.txt) preserved. Developed using [ounce-devkit](https://github.com/ouncebrew/ounce-devkit).
+
+The dashboard’s glyph atlas is derived from [Open Sans](licenses/OpenSans-Apache-2.0.txt).
 
 See [upstream audit](docs/upstream.md) and [MTP integration notes](docs/mtp-import.md) for technical details.
 
