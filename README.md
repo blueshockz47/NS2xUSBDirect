@@ -42,3 +42,13 @@ Built on [OunceMTP](https://github.com/venustrikes/ouncemtp) ([ISC notice](licen
 [Build and renderer notes](docs/dashboard.md) · [Upstream attribution](docs/mtp-import.md)
 
 Unofficial homebrew. Not affiliated with or endorsed by Nintendo.
+
+## License
+
+NS2xUSBDirect is distributed under the [ISC License](LICENSE). Third-party components retain their respective licenses and notices, including [OunceMTP](licenses/OunceMTP-ISC.txt) and [Open Sans](licenses/OpenSans-Apache-2.0.txt).
+
+## Support development
+
+NS2xUSBDirect is free. If you enjoy the project and would like to support future development, you can optionally buy me a coffee.
+
+[![Buy me a coffee on Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/blueshockz47)
