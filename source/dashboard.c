@@ -40,9 +40,9 @@ static size_t count;
 
 static const char shape_vs[] =
     "#version 300 es\n"
-    "uniform vec4 box; uniform int kind; out vec2 p;"
+    "uniform vec4 box; out vec2 p;"
     "void main(){ vec2 q=vec2((gl_VertexID==1||gl_VertexID==3)?1.:0.,gl_VertexID>=2?1.:0.);"
-    "p=box.xy+q*box.zw+(kind==0?vec2(0.):(q*2.-1.)*1.6);gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0.,1.);}";
+    "p=box.xy+q*box.zw+(q*2.-1.)*1.6;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0.,1.);}";
 static const char shape_fs[] =
     "#version 300 es\nprecision highp float; in vec2 p;out vec4 outColor;"
     "uniform vec4 box;uniform vec4 tint; uniform float radius,phase; uniform int kind;"
