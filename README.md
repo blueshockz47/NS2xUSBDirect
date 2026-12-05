@@ -6,19 +6,17 @@
 
 Copy files between your computer and your Nintendo Switch 2 microSD Express card over USB. NS2xUSBDirect runs in kaiHEN and exposes the SD card as an **SD-only** MTP portable device. No Wi-Fi, FTP, or companion PC app is needed.
 
-[**Download v0.4.0-rc14 (ZIP)**](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.4.0-rc14/NS2xUSBDirect-v0.4.0-rc14.zip) · [Release notes](https://github.com/blueshockz47/NS2xUSBDirect/releases/tag/v0.4.0-rc14) · [Matching source](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.4.0-rc14/NS2xUSBDirect-v0.4.0-rc14-SOURCE.zip) · [Checksums](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.4.0-rc14/SHA256SUMS.txt)
+[**Download v0.5.0-RC1 (ZIP)**](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.5.0-RC1/NS2xUSBDirect-v0.5.0-RC1.zip) · [Release notes](https://github.com/blueshockz47/NS2xUSBDirect/releases/tag/v0.5.0-RC1) · [Matching source](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.5.0-RC1/NS2xUSBDirect-v0.5.0-RC1-SOURCE.zip) · [Checksums](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.5.0-RC1/SHA256SUMS.txt)
 
-**RC14 is a release candidate.** Use the Switch 2’s **bottom USB-C port**. The top port is not supported for PC transfers in this build.
+## What’s new in v0.5.0-RC1
 
-## What’s new in RC14
+- **Faster SuperSpeed uploads.** The Lab E5 build, which RC1 uses for its transfer settings, completed a **76.37 GiB** PC-to-Switch copy at **107.2 MiB/s** in **12 min 10 sec** on one Switch 2 setup. Your speed will depend on the USB connection and microSD card. USB 2 High-Speed retains the previous transfer settings.
+- **Automatic USB recovery.** If an interrupted upload stalls, the app reconnects USB. Wait for **Nintendo Switch 2** to reappear under **This PC**, then reopen **SD Card** in the same Explorer window. No cable pull is needed. Interrupted transfers do not resume.
+- **Live progress and completed speed.** When the computer supplies the file size, the Switch shows progress and ETA. After an upload, press **X** and look for the **Complete** rate in Recent activity.
 
-- **SuperSpeed with USB 2 fallback.** For SuperSpeed, connect directly to a 10 Gbps-capable USB-C port on your PC using a SuperSpeed data cable. The dashboard shows the connection actually negotiated; it does not promise a copy speed.
-- **Live size, progress, and ETA.** When the computer supplies the file size, the dashboard shows total bytes, percent complete, and time remaining, including during large uploads. Otherwise it shows bytes copied and average speed without guessing an ETA.
-- **4 MiB transfer buffer remains the default.** No new speed tuning in this build.
+Use the **bottom USB-C port** on the Switch 2 and a SuperSpeed data cable connected directly to the PC. The dashboard shows whether the connection negotiated SuperSpeed.
 
-A Switch 2 test showed live progress and ETA during an 8.4 GiB Windows upload over SuperSpeed. Final completion on RC14, docked 4K, and uninterrupted transfers with the display blanked have not been verified. See the [hardware checklist](docs/release-checklist.md).
-
-For the exact RC14 source, use the **Matching source** ZIP above rather than GitHub’s automatically generated source archive.
+For the exact release source, use **Matching source** above rather than GitHub’s automatically generated source archive.
 
 ## Dashboard preview
 
@@ -26,7 +24,7 @@ For the exact RC14 source, use the **Matching source** ZIP above rather than Git
 
 ## Quick start
 
-1. Extract the RC14 install ZIP and copy its `switch` folder to the root of your SD card. The app belongs at `/switch/NS2xUSBDirect/NS2xUSBDirect.nro`.
+1. Extract the install ZIP and copy its `switch` folder to the root of your SD card. The app belongs at `/switch/NS2xUSBDirect/NS2xUSBDirect.nro`.
 2. Launch **NS2xUSBDirect** in kaiHEN. With the console undocked, plug a USB **data** cable directly into the **bottom USB-C port** and into your computer.
 3. Open **Nintendo Switch 2** in your computer's MTP-capable file manager. Try Windows File Explorer or KDE Dolphin on SteamOS with MTP support. It appears as a portable device, not a drive letter.
 4. Copy files in either direction. Wait for the transfer to finish before unplugging or pressing **+** to exit.
