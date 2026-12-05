@@ -4,11 +4,21 @@
 
 # NS2xUSBDirect
 
-Copy files between your computer and your Nintendo Switch 2 microSD Express card over USB. NS2xUSBDirect runs in kaiHEN and exposes the SD card as an **SD-only** MTP portable device. No Wi-Fi or FTP is needed.
+Copy files between your computer and your Nintendo Switch 2 microSD Express card over USB. NS2xUSBDirect runs in kaiHEN and exposes the SD card as an **SD-only** MTP portable device. No Wi-Fi, FTP, or companion PC app is needed.
 
-> **Hardware-test candidate: v0.4.0-rc3.** The **bottom USB-C port** worked in a Switch 2 test; the top port did not and is not supported for transfers. Docked 4K, physical transfer speeds, and uninterrupted transfers with the screen off are unverified on hardware.
+[**Download v0.4.0-rc14 (ZIP)**](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.4.0-rc14/NS2xUSBDirect-v0.4.0-rc14.zip) · [Release notes](https://github.com/blueshockz47/NS2xUSBDirect/releases/tag/v0.4.0-rc14) · [Matching source](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.4.0-rc14/NS2xUSBDirect-v0.4.0-rc14-SOURCE.zip) · [Checksums](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.4.0-rc14/SHA256SUMS.txt)
 
-[Release notes and test build](docs/releases/v0.4.0-rc3.md) · [Hardware checklist](docs/release-checklist.md)
+**RC14 is a release candidate.** Use the Switch 2’s **bottom USB-C port**. The top port is not supported for PC transfers in this build.
+
+## What’s new in RC14
+
+- **SuperSpeed with USB 2 fallback.** For SuperSpeed, connect directly to a 10 Gbps-capable USB-C port on your PC using a SuperSpeed data cable. The dashboard shows the connection actually negotiated; it does not promise a copy speed.
+- **Live size, progress, and ETA.** When the computer supplies the file size, the dashboard shows total bytes, percent complete, and time remaining, including during large uploads. Otherwise it shows bytes copied and average speed without guessing an ETA.
+- **4 MiB transfer buffer remains the default.** No new speed tuning in this build.
+
+A Switch 2 test showed live progress and ETA during an 8.4 GiB Windows upload over SuperSpeed. Final completion on RC14, docked 4K, and uninterrupted transfers with the display blanked have not been verified. See the [hardware checklist](docs/release-checklist.md).
+
+For the exact RC14 source, use the **Matching source** ZIP above rather than GitHub’s automatically generated source archive.
 
 ## Dashboard preview
 
@@ -16,7 +26,7 @@ Copy files between your computer and your Nintendo Switch 2 microSD Express card
 
 ## Quick start
 
-1. Extract the test ZIP and copy its `switch` folder to the root of your SD card. The app belongs at `/switch/NS2xUSBDirect/NS2xUSBDirect.nro`.
+1. Extract the RC14 install ZIP and copy its `switch` folder to the root of your SD card. The app belongs at `/switch/NS2xUSBDirect/NS2xUSBDirect.nro`.
 2. Launch **NS2xUSBDirect** in kaiHEN. With the console undocked, plug a USB **data** cable directly into the **bottom USB-C port** and into your computer.
 3. Open **Nintendo Switch 2** in your computer's MTP-capable file manager. Try Windows File Explorer or KDE Dolphin on SteamOS with MTP support. It appears as a portable device, not a drive letter.
 4. Copy files in either direction. Wait for the transfer to finish before unplugging or pressing **+** to exit.
@@ -37,7 +47,7 @@ Ordinary uploads do not overwrite existing files. The app can still explicitly r
 
 ## Credits
 
-Built on [OunceMTP](https://github.com/venustrikes/ouncemtp) ([ISC notice](licenses/OunceMTP-ISC.txt)), using [ounce-devkit](https://github.com/ouncebrew/ounce-devkit). The dashboard font atlas is derived from [Open Sans](licenses/OpenSans-Apache-2.0.txt).
+Built on [OunceMTP](https://github.com/venustrikes/ouncemtp) ([ISC notice](licenses/OunceMTP-ISC.txt)), with SuperSpeed USB setup adapted from [Kai-MTP](https://github.com/Sank-kab/Kai-MTP/tree/v3.0.0), using [ounce-devkit](https://github.com/ouncebrew/ounce-devkit). The dashboard font atlas is derived from [Open Sans](licenses/OpenSans-Apache-2.0.txt).
 
 [Build and renderer notes](docs/dashboard.md) · [Upstream attribution](docs/mtp-import.md)
 
