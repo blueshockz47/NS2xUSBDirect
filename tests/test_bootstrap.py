@@ -3,7 +3,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 class BootstrapTests(unittest.TestCase):
     def test_project_contract(self):
-        for term in ('NS2xUSBDirect.nro', 'SD-only', 'unverified'):
+        for term in ('NS2xUSBDirect.nro', 'SD-only', 'Matching source', 'Checksums'):
             self.assertIn(term, (ROOT / 'README.md').read_text())
     def test_dependency_gate(self):
         audit = (ROOT / 'docs/upstream.md').read_text()
