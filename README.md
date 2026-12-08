@@ -6,13 +6,16 @@
 
 Copy files between your computer and your Nintendo Switch 2 microSD Express card over USB. NS2xUSBDirect runs in kaiHEN and exposes the SD card as an **SD-only** MTP portable device. No Wi-Fi, FTP, or companion PC app is needed.
 
-[**Download v0.5.0-RC1 (ZIP)**](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.5.0-RC1/NS2xUSBDirect-v0.5.0-RC1.zip) 路 [Release notes](https://github.com/blueshockz47/NS2xUSBDirect/releases/tag/v0.5.0-RC1) 路 [Matching source](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.5.0-RC1/NS2xUSBDirect-v0.5.0-RC1-SOURCE.zip) 路 [Checksums](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.5.0-RC1/SHA256SUMS.txt)
+**Latest release candidate: v0.6.1-RC1**
 
-## What鈥檚 new in v0.5.0-RC1
+[**Install ZIP**](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.6.1-RC1/NS2xUSBDirect-v0.6.1-RC1.zip) 路 [Release notes](https://github.com/blueshockz47/NS2xUSBDirect/releases/tag/v0.6.1-RC1) 路 [Matching source ZIP](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.6.1-RC1/NS2xUSBDirect-v0.6.1-RC1-SOURCE.zip) 路 [SHA-256 checksums](https://github.com/blueshockz47/NS2xUSBDirect/releases/download/v0.6.1-RC1/SHA256SUMS)
 
-- **Faster SuperSpeed uploads.** The Lab E5 build, which RC1 uses for its transfer settings, completed a **76.37 GiB** PC-to-Switch copy at **107.2 MiB/s** in **12 min 10 sec** on one Switch 2 setup. Your speed will depend on the USB connection and microSD card. USB 2 High-Speed retains the previous transfer settings.
-- **Automatic USB recovery.** If an interrupted upload stalls, the app reconnects USB. Wait for **Nintendo Switch 2** to reappear under **This PC**, then reopen **SD Card** in the same Explorer window. No cable pull is needed. Interrupted transfers do not resume.
-- **Live progress and completed speed.** When the computer supplies the file size, the Switch shows progress and ETA. After an upload, press **X** and look for the **Complete** rate in Recent activity.
+## What's new in v0.6.1-RC1
+
+- **Files over 4 GiB:** Use normal drag-and-drop in SteamOS Dolphin without a `.ns2verify` file. A 16.33 GiB round trip matched SHA-256 on Switch 2 hardware. Windows Explorer testing is still pending.
+- **Clearer progress and ETA:** The dashboard shows bytes received and written separately and uses SD write speed for its ETA. Your file manager's estimate can differ.
+- **No premature completion:** Uploads are reported complete only after pending writes finish, the file is flushed and closed, and its size matches exactly.
+- **Cancel on the Switch:** Press **Y** during a USB transfer. USBDirect cleans up its own partial upload and reconnects. Wait for the device to reappear before retrying; interrupted copies do not resume.
 
 Use the **bottom USB-C port** on the Switch 2 and a SuperSpeed data cable connected directly to the PC. The dashboard shows whether the connection negotiated SuperSpeed.
 
@@ -35,6 +38,7 @@ For the exact release source, use **Matching source** above rather than GitHub鈥
 | --- | --- |
 | **A** | Blank or wake the display. This is not system sleep; keep the app open and do not press POWER mid-copy. |
 | **X** | Switch between the quick guide and recent activity. |
+| **Y** | Cancel an active USB transfer. |
 | **+** | Exit when no transfer is active. |
 
 The dashboard shows progress, transfer rate, negotiated USB link, and available SD space. Its footer reports the actual render size, not the TV's output resolution.
